@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Box net drawing</title>
+<meta name="claude:search" content="A drawing tool for a flat box net with a border. Enter a, b, c and border in millimetres, pick a paper size, and print the drawing to scale.">
+<style>
+:root{--bg:#e6ebf0;--fg:#17222e;--box:#fff;--line:#8a98a8;--warn:#a8321a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141b23;--fg:#e4ebf2;--box:#202a35;--line:#56677a;--warn:#ff9378;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141b23;--fg:#e4ebf2;--box:#202a35;--line:#56677a;--warn:#ff9378;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,sans-serif;padding:16px}
+main{max-width:960px;margin:auto}
+h1{font-size:20px;margin:0 0 12px}
+.c{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+label{display:flex;flex-direction:column;gap:3px}
+input,select{font:inherit;padding:8px;border:1px solid var(--line);border-radius:4px;background:var(--box);color:var(--fg);min-width:0}
+.k{flex-direction:row;align-items:center;gap:8px}
+p{margin:12px 0}#msg{color:var(--warn)}
+#sheet{display:block;width:100%;height:auto;max-height:80vh;background:#fff;border:1px solid var(--line)}
+@media print{:root{padding:0}body{padding:0;background:#fff}.no{display:none!important}main{max-width:none}#sheet{border:0;max-height:none}}
+</style><style id="page"></style></head><body><main>
+<div class="no">
+<h1>Box net drawing</h1>
+<div class="c">
+<label>a, base length (mm)<input id="a" type="number" value="200" min="1"></label>
+<label>b, base width (mm)<input id="b" type="number" value="100" min="1"></label>
+<label>c, wall height (mm)<input id="c" type="number" value="60" min="1"></label>
+<label>Border (mm)<input id="m" type="number" value="15" min="0"></label>
+<label>Paper<select id="s"></select></label>
+<label>Orientation<select id="o"><option value="auto">Auto</option><option value="l">Landscape</option><option value="p">Portrait</option></select></label>
+<label class="cu">Paper width (mm)<input id="cw" type="number" value="420" min="50"></label>
+<label class="cu">Paper height (mm)<input id="ch" type="number" value="297" min="50"></label>
+<label>Scale<select id="f"><option value="1">True size (1:1)</option><option value="fit">Shrink or grow to fit</option></select></label>
+<label class="k"><input id="d" type="checkbox" checked>Show dimensions</label>
+</div>
+<p id="info"></p><p id="msg" role="alert"></p>
+<p><button type="button" onclick="window.print()" style="font:inherit;padding:8px 20px">Print</button></p>
+<p>Print at 100% or “Actual size”. Check that the 100 mm bar measures 100 mm.</p>
+</div>
+<svg id="sheet" xmlns="http://www.w3.org/2000/svg"></svg>
+</main>
+<script>
+const $=i=>document.getElementById(i);
+const P={A0:[841,1189],A1:[594,841],A2:[420,594],A3:[297,420],A4:[210,297],A5:[148,210],Letter:[215.9,279.4],Legal:[215.9,355.6],Tabloid:[279.4,431.8],Custom:null};
+for(const k in P)$('s').add(new Option(k,k,k==='A3',k==='A3'));
+function draw(){
+ const custom=$('s').value==='Custom';
+ document.querySelectorAll('.cu').forEach(e=>e.style.display=custom?'':'none');
+ const [a,b,c,m]=['a','b','c','m'].map(i=>parseFloat($(i).value));
+ let pw,ph;
+ if(custom){pw=+$('cw').value;ph=+$('ch').value}else [pw,ph]=P[$('s').value];
+ if(!(a>0&&b>0&&c>0&&m>=0&&pw>=50&&ph>=50)){$('msg').textContent='Enter positive numbers in every box (paper at least 50 mm).';$('sheet').innerHTML='';$('info').textContent='';return}
+ const W=a+2*c+2*m,H=b+2*c+2*m,o=$('o').value;
+ if(!custom&&(o==='l'||(o==='auto'&&W>H)))[pw,ph]=[ph,pw];
+ const edge=8,foot=12,aw=pw-2*edge,ah=ph-2*edge-foot;
+ const fits=W<=aw&&H<=ah,k=$('f').value==='fit'?Math.min(aw/W,ah/H):1;
+ const x0=(pw-W*k)/2,y0=edge+(ah-H*k)/2;
+ const X=v=>x0+v*k,Y=v=>y0+v*k;
+ let s='';
+ const L=(x1,y1,x2,y2,w=.35)=>s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#000" stroke-width="${w}" stroke-linecap="square"/>`;
+ const T=(x,y,t,z=4,r=0)=>s+=`<text x="${x}" y="${y}" font-size="${z}" font-family="sans-serif" text-anchor="middle" dominant-baseline="middle" ${r?`transform="rotate(-90 ${x} ${y})"`:''} stroke="#fff" stroke-width="${z*.35}" paint-order="stroke">${t}</text>`;
+ s+=`<rect x="${X(0)}" y="${Y(0)}" width="${W*k}" height="${H*k}" fill="none" stroke="#000" stroke-width=".35"/>`;
+ [m,W-m].forEach(x=>L(X(x),Y(0),X(x),Y(H)));
+ [m,H-m].forEach(y=>L(X(0),Y(y),X(W),Y(y)));
+ [m+c,m+c+a].forEach(x=>L(X(x),Y(0),X(x),Y(H)));
+ [m+c,m+c+b].forEach(y=>L(X(0),Y(y),X(W),Y(y)));
+ if($('d').checked){
+  const z=Math.max(2.5,Math.min(6,c*k/6,a*k/12));
+  const D=(x1,y1,x2,y2,t)=>{
+   const v=x1===x2,len=Math.abs(v?y2-y1:x2-x1),h=Math.min(3,len/4),q=h/2.5;
+   L(x1,y1,x2,y2,.25);
+   if(v)s+=`<path d="M${x1-q} ${y1+h}L${x1} ${y1}L${x1+q} ${y1+h}M${x2-q} ${y2-h}L${x2} ${y2}L${x2+q} ${y2-h}" fill="none" stroke="#000" stroke-width=".25"/>`;
+   else s+=`<path d="M${x1+h} ${y1-q}L${x1} ${y1}L${x1+h} ${y1+q}M${x2-h} ${y2-q}L${x2} ${y2}L${x2-h} ${y2+q}" fill="none" stroke="#000" stroke-width=".25"/>`;
+   T((x1+x2)/2,(y1+y2)/2,t,z,v);
+  };
+  const A=`a = ${a}`,B=`b = ${b}`,C=`c = ${c}`;
+  const x1=m+c,x2=x1+a,y1=m+c,y2=y1+b;
+  D(X(x1),Y(y2-b*.15),X(x2),Y(y2-b*.15),A);
+  D(X(x2-a*.08),Y(y1),X(x2-a*.08),Y(y2),B);
+  D(X(x2),Y(y2-b*.15),X(x2+c),Y(y2-b*.15),C);
+  if(m>0){const n=Math.max(2,Math.min(4,m*k*.5));
+   T(X(W-m-c*.2),Y(m/2),m,n);T(X(W-m-c*.2),Y(H-m/2),m,n);T(X(W-m/2),Y(H-m-c*.2),m,n)}
+ }
+ const fy=ph-edge-3;
+ L(edge,fy,edge+100,fy);L(edge,fy-2,edge,fy+2);L(edge+100,fy-2,edge+100,fy+2);
+ T(edge+50,fy-3,'100 mm check bar',3);
+ const sv=$('sheet');sv.setAttribute('viewBox',`0 0 ${pw} ${ph}`);sv.innerHTML=s;
+ $('page').textContent=`@page{size:${pw}mm ${ph}mm;margin:0}@media print{#sheet{width:${pw}mm;height:${ph-.5}mm}}`;
+ $('info').textContent=`Drawing: ${+W.toFixed(1)} × ${+H.toFixed(1)} mm. Paper: ${pw} × ${ph} mm. Scale: ${k===1?'1:1':(k*100).toFixed(1)+'%'}.`;
+ $('msg').textContent=(!fits&&k===1)?'The drawing is larger than the paper at 1:1 and will be cut off. Choose bigger paper or fit to page.':'';
+}
+document.addEventListener('input',draw);draw();
+</script></body></html>
